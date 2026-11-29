@@ -10,6 +10,7 @@ import (
 )
 
 type Job struct {
+	ProjectStudy             bool              `json:"-"` // Internal read-only orientation, never persisted as a task.
 	AddedAt                  time.Time         `json:"added_at,omitempty"`
 	UpdatedAt                time.Time         `json:"updated_at,omitempty"`
 	RateLimited              bool              `json:"rate_limited,omitempty"`

@@ -84,8 +84,9 @@ func (r *Runner) nativeRun(parent context.Context, j Job, role, prompt string) R
 			return result
 		}
 		result.BaseSHA = b.SHA
+		j.BaseSHA = b.SHA
 	}
-	if role == "reviewer" {
+	if role == "reviewer" && !j.ProjectStudy {
 		review, e := r.nativeBroker(ctx, &j, "review")
 		if e != nil {
 			result.Err = e
@@ -94,24 +95,32 @@ func (r *Runner) nativeRun(parent context.Context, j Job, role, prompt string) R
 		prompt += documentationReviewInstructions(review.Files)
 		prompt += reviewChangedFiles(review.Files)
 	}
-	if role != "manager" {
+	if role != "manager" && !j.ProjectStudy {
 		if _, e := r.nativeBroker(ctx, &j, "context"); e != nil {
 			result.Err = e
 			return result
 		}
 	}
+	if !j.ProjectStudy && role != "manager" {
+		var failure *RunResult
+		prompt, failure = r.withProjectContext(ctx, j, role, prompt)
+		if failure != nil {
+			failure.ID, failure.Role, failure.Session, failure.BaseSHA = j.ID, role, "", result.BaseSHA
+			return *failure
+		}
+	}
 	home := filepath.Join(filepath.Dir(p.Publish), role+"-runtime")
-	if role != "manager" {
+	if role != "manager" && !j.ProjectStudy {
 		if e = prepareNativeTestTools(r.C, j, p.Workspace); e != nil {
 			result.Err = e
 			return result
 		}
 	}
-	if role == "reviewer" {
+	if role == "reviewer" && !j.ProjectStudy {
 		paths, _ := json.Marshal(r.C.TestWritePaths)
 		prompt += "\nRun checks directly in the task workspace. Operator-configured writable runtime/output directories (relative to the workspace): " + string(paths) + ". Source files and trusted review materials remain read-only. No second project copy exists or should be created. Report actual test results and distinguish permission/setup failures from assertion failures.\n"
 	}
-	if _, err := os.Stat(filepath.Join(nativeTaskTools(home), "php", "php.exe")); err == nil {
+	if _, err := os.Stat(filepath.Join(nativeTaskTools(home), "php", "php.exe")); !j.ProjectStudy && err == nil {
 		testRoot := p.Workspace
 		prompt += "\nA task-local PHP runtime is available at " + filepath.Join(nativeTaskTools(home), "php", "php.exe") + ". It is on PATH with a clean php.ini and task-only temporary storage. A matching operator-approved Composer snapshot is copied to workspace/vendor; check vendor/autoload.php before testing. No network installation is permitted. For Codeception on Windows, invoke php " + filepath.Join(nativeTaskTools(home), "codecept.php") + " " + testRoot + " build -c " + filepath.Join(testRoot, "codeception.yml") + ", then the same launcher with run unit -o 'coverage: {enabled: false}' --no-colors -c the same configuration. This launcher sets the working directory correctly. Reviewers run tests directly in this task workspace. Only operator-configured test output/runtime directories are writable; source files remain read-only. No project copy is created. Docker is not required for unit tests. Use only isolated test data and never production services.\n"
 	}

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"codex-orchestrator/internal/broker"
@@ -39,8 +40,10 @@ type RunResult struct {
 	Publication        broker.Result
 }
 type Runner struct {
-	C   Config
-	API *API
+	C                Config
+	API              *API
+	projectMu        sync.Mutex
+	projectStudyDone chan struct{}
 }
 
 // Keep only the start (thread ID) and tail (final verdict), rather than accepting
@@ -277,8 +280,9 @@ func (r *Runner) RunContext(parent context.Context, j Job, role, prompt string) 
 			return result
 		}
 		result.BaseSHA = p.SHA
+		j.BaseSHA = p.SHA
 	}
-	if role == "reviewer" {
+	if role == "reviewer" && !j.ProjectStudy {
 		review, e := r.Broker(ctx, &j, "review")
 		if e != nil {
 			result.Err = e
@@ -287,13 +291,21 @@ func (r *Runner) RunContext(parent context.Context, j Job, role, prompt string) 
 		prompt += documentationReviewInstructions(review.Files)
 		prompt += reviewChangedFiles(review.Files)
 	}
-	if role != "manager" {
+	if role != "manager" && !j.ProjectStudy {
 		if _, e := r.Broker(ctx, &j, "context"); e != nil {
 			result.Err = e
 			return result
 		}
 	}
-	if role == "reviewer" {
+	if !j.ProjectStudy && role != "manager" {
+		var failure *RunResult
+		prompt, failure = r.withProjectContext(ctx, j, role, prompt)
+		if failure != nil {
+			failure.ID, failure.Role, failure.Session, failure.BaseSHA = j.ID, role, "", result.BaseSHA
+			return *failure
+		}
+	}
+	if role == "reviewer" && !j.ProjectStudy {
 		prompt += "\nRun checks directly in /workspace. The original source is read-only; only operator-configured test output/runtime directories are writable. No project copy is created. Do not modify implementation or weaken tests. Report actual test results and missing dependencies.\n"
 	}
 	if e := r.initialize(ctx, j.ID, role); e != nil {

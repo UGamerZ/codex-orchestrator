@@ -68,6 +68,13 @@ func (c *Controller) handlePanelCommand(cmd PanelCommand) {
 }
 func (c *Controller) executePanelCommand(cmd PanelCommand) error {
 	switch cmd.Action {
+	case "project-context-reset":
+		if !c.workersIdle() {
+			return fmt.Errorf("wait for active workers before resetting project orientation")
+		}
+		if err := c.Runner.resetProjectContext(); err != nil {
+			return err
+		}
 	case "recheck-review":
 		j := c.State.Jobs[cmd.ID]
 		if j == nil || j.ClosedPR || j.BoardCompleted || j.External || j.Stage != "waiting" || j.DraftSHA == "" || !strings.HasPrefix(j.Question, "The automatic fix limit has been reached.") {

@@ -33,7 +33,7 @@ func NewController(c Config) (*Controller, error) {
 		return nil, e
 	}
 	a := NewAPI(c)
-	return &Controller{C: c, API: a, Runner: &Runner{c, a}, State: s, Results: make(chan RunResult, 8)}, nil
+	return &Controller{C: c, API: a, Runner: &Runner{C: c, API: a}, State: s, Results: make(chan RunResult, 8)}, nil
 }
 func (c *Controller) save() error { return c.State.Save(c.C.StateDir) }
 func (c *Controller) Run(ctx context.Context) error {
