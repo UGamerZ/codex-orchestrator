@@ -68,6 +68,23 @@ func (c *Controller) handlePanelCommand(cmd PanelCommand) {
 }
 func (c *Controller) executePanelCommand(cmd PanelCommand) error {
 	switch cmd.Action {
+	case "recheck-review":
+		j := c.State.Jobs[cmd.ID]
+		if j == nil || j.ClosedPR || j.BoardCompleted || j.External || j.Stage != "waiting" || j.DraftSHA == "" || !strings.HasPrefix(j.Question, "The automatic fix limit has been reached.") {
+			return fmt.Errorf("only an open local draft waiting at the fix limit can be re-reviewed")
+		}
+		if strings.TrimSpace(cmd.Text) == "" {
+			return fmt.Errorf("review scope clarification required")
+		}
+		j.Clarifications = append(j.Clarifications, Clarification{Role: "reviewer", Origin: "human-review", Question: j.Question, Answer: cmd.Text, At: time.Now().UTC()})
+		j.Answer = cmd.Text
+		renewFixBudget(j)
+		j.Question, j.QuestionOrigin, j.LastError = "", "", ""
+		j.QuestionMessage = 0
+		j.RetryAt = time.Time{}
+		j.ApprovedDraftSHA, j.DraftReviewSummary, j.ReviewerSession = "", "", ""
+		j.Findings = nil
+		j.Role, j.Stage = "reviewer", "review"
 	case "restart-task":
 		return c.restartCompletedTask(cmd.ID)
 	case "blocked-reminders":
