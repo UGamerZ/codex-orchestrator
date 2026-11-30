@@ -593,9 +593,15 @@ func (c *Controller) prompt(j Job, role string) string {
 	}
 	if role == "reviewer" {
 		common += reviewScopePolicy
+		if j.DraftSHA != "" && j.Summary != "" {
+			common += "Executor validation report for this draft (verify relevant claims against the code): " + j.Summary + "\n"
+		}
+		if j.StallRetries > 0 && j.ReviewerSession != "" {
+			common += "A previous review of this draft was interrupted. Use any still-valid observations and checks from the saved session, then finish the remaining material checks. Avoid repeating completed work.\n"
+		}
 	}
 	if role == "executor" {
-		common += executorScopePolicy
+		common += executorScopePolicy + smallTaskExecution
 	}
 	if role == "manager" {
 		return common + "You are the manager. Select up to " + fmt.Sprint(c.C.MaxWorkers) + " independent tasks from the CURRENT list below, ordered by priority. Only each card's top-level id is selectable; never use checklist IDs, IDs mentioned in task text, or cards from previous turns. Copy the exact id value without modification. A title can be the complete task specification; an empty description is not a reason to ask a question or reject a task. Do not require implementation details, file paths, or technical plans: executors discover those in the code. Select tasks whose intended outcome can be understood from their title and any supplied description. Only ask when the intended outcome itself cannot be understood or a real prioritization conflict prevents selection. Do not execute tasks. Return status=completed, selected=[exact IDs]. Cards:\n" + managerCards(c.State.Pending)
