@@ -15,7 +15,7 @@ func TestRestartCreatesIndependentCleanTask(t *testing.T) {
 	workspace := filepath.Join(c.C.NativeRoot, "jobs", old.ID, "workspace")
 	os.MkdirAll(workspace, 0700)
 	os.WriteFile(filepath.Join(workspace, "old.txt"), []byte("discarded implementation"), 0600)
-	if err := c.restartCompletedTask(old.ID); err != nil {
+	if err := c.restartTask(old.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(c.State.Jobs) != 1 || c.State.Jobs[old.ID] != nil {
@@ -34,5 +34,26 @@ func TestRestartCreatesIndependentCleanTask(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(c.C.StateDir, "deleted-tasks", old.ID+".json")); err != nil {
 		t.Fatal("old run history was not retained")
+	}
+}
+
+func TestRestartUnpublishedDraftWithReplacementScope(t *testing.T) {
+	c := fixture(t)
+	old := &Job{ID: "card", Card: "card", Branch: "codex/card", SystemCreated: true, Stage: "publish", DraftSHA: "old", ApprovedDraftSHA: "old", Fixes: 6, Description: "Old scope", Clarifications: []Clarification{{Origin: "human-review", Answer: "Old feedback"}}}
+	c.State.Jobs[old.ID] = old
+	const scope = "Show the first frame of the video."
+	if err := c.restartTask(old.ID, scope); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.State.Jobs) != 1 || c.State.Jobs[old.ID] != nil {
+		t.Fatal("old approved draft is still schedulable")
+	}
+	for _, next := range c.State.Jobs {
+		if next.Stage != "queued" || next.Card != old.Card || next.Description != scope || next.Head != "" || next.DraftSHA != "" || next.ApprovedDraftSHA != "" || next.Fixes != 0 || len(next.Clarifications) != 0 {
+			t.Fatalf("replacement retained old draft or context: %+v", next)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(c.C.StateDir, "deleted-tasks", old.ID+".json")); err != nil {
+		t.Fatal("previous local draft metadata was not archived", err)
 	}
 }

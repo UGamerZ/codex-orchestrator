@@ -94,7 +94,7 @@ func (c *Controller) executePanelCommand(cmd PanelCommand) error {
 		j.Findings = nil
 		j.Role, j.Stage = "reviewer", "review"
 	case "restart-task":
-		return c.restartCompletedTask(cmd.ID)
+		return c.restartTask(cmd.ID, cmd.Text)
 	case "blocked-reminders":
 		if cmd.Text != "true" && cmd.Text != "false" {
 			return fmt.Errorf("blocked reminders setting must be true or false")

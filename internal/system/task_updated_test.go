@@ -12,10 +12,12 @@ func TestTaskLastChangeIgnoresPollingAndSurvivesRestart(t *testing.T) {
 	if err := c.save(); err != nil {
 		t.Fatal(err)
 	}
-	first := j.UpdatedAt
-	if first.IsZero() {
+	if j.UpdatedAt.IsZero() {
 		t.Fatal("new task has no change timestamp")
 	}
+	// The two saves can fall in the same Windows clock tick.
+	j.UpdatedAt = j.UpdatedAt.Add(-time.Second)
+	first := j.UpdatedAt
 	j.GitHubFeedbackSeen = map[string]string{"comment:1": "ignored"}
 	j.BlockedReminder = time.Now()
 	if err := c.save(); err != nil || !j.UpdatedAt.Equal(first) {
