@@ -28,7 +28,7 @@ func nativePanelActivity(configPath, stateDir string) map[string]PanelActivity {
 	if json.Unmarshal(b, &config) != nil || config.Backend != "native-windows" {
 		return result
 	}
-	b, e = os.ReadFile(filepath.Join(stateDir, "state.json"))
+	b, e = readStateFile(stateDir)
 	if e != nil {
 		return result
 	}

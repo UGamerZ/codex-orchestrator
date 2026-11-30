@@ -322,8 +322,7 @@ func (c *Controller) routeInactiveAnswer(ctx context.Context, m *TGMessage) (boo
 		if p.ID == r.Active || p.Config.Chat != m.Chat.ID {
 			continue
 		}
-		path := filepath.Join(p.Config.StateDir, "state.json")
-		b, err := os.ReadFile(path)
+		b, err := readStateFile(p.Config.StateDir)
 		if err != nil {
 			continue
 		}

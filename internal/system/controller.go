@@ -564,6 +564,10 @@ func (c *Controller) schedule() error {
 		j.Stage = "running"
 		j.RunStartedAt = time.Now().UTC()
 		j.Role = role
+		j.RetryAt = time.Time{}
+		if j.LastError == stallRetryMessage {
+			j.LastError = ""
+		}
 		c.panelEvent("agent-started", j.ID, role+" started")
 		if role == "executor" {
 			j.Session = j.ExecutorSession

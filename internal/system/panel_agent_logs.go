@@ -145,7 +145,7 @@ func readAgentLogs(configPath, stateDir, id, role string) (AgentLogs, error) {
 	if json.Unmarshal(b, &c) != nil {
 		return result, fmt.Errorf("configuration unavailable")
 	}
-	b, e = os.ReadFile(filepath.Join(stateDir, "state.json"))
+	b, e = readStateFile(stateDir)
 	if e != nil {
 		return result, e
 	}

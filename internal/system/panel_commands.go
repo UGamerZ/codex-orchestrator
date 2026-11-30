@@ -199,6 +199,9 @@ func (c *Controller) executePanelCommand(cmd PanelCommand) error {
 		j.QuestionMessage = 0
 		j.RetryAt = time.Time{}
 		j.RateLimited = false
+		if j.LastError == stallRetryMessage {
+			j.LastError = ""
+		}
 		j.StallRetries = 0
 		j.NetworkRetries = 0
 		j.ModelBusyRetries = 0

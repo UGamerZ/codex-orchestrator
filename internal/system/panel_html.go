@@ -51,8 +51,11 @@ function compareTaskUpdated(a,b){return taskUpdatedTime(b)-taskUpdatedTime(a)||S
 function renderTasks(){const root=document.getElementById('taskList');if(!root)return;rememberDetails(root);root.replaceChildren();const list=jobs().filter(j=>(j.title+' '+j.id+' '+j.stage).toLowerCase().includes(search.toLowerCase())).sort(compareTaskUpdated);
  list.forEach(j=>{const card=el('article','card'),row=el('div','row');row.append(el('h3','',j.title),stage(j));card.append(row,el('p','muted',j.role+' · '+j.id));
   const updated=taskUpdatedTime(j);if(updated)card.append(el('p','muted','Last updated: '+date(new Date(updated).toISOString())));
-  if(j.question)card.append(el('div','notice',j.question));else if(j.last_error)card.append(el('div','notice',j.last_error));
-  if(j.retry_at&&!j.retry_at.startsWith('0001'))card.append(el('p','muted','Next retry: '+date(j.retry_at)));
+  const retryPending=Date.parse(j.retry_at)>Date.now();
+  const expiredRetry=j.last_error==='Agent interrupted or exceeded its execution deadline; automatic retry scheduled'&&!retryPending;
+  if(j.question)card.append(el('div','notice',j.question));else if(j.last_error&&!expiredRetry)card.append(el('div','notice',j.last_error));
+  if(retryPending)card.append(el('p','muted','Next retry: '+date(j.retry_at)));
+  else if(j.stage==='review'&&!state.paused&&Object.values(state.jobs||{}).some(other=>other.role==='reviewer'&&other.stage==='running'))card.append(el('p','muted','Waiting for the reviewer slot.'));
   const details=el('details');details.dataset.uiKey='task-review-'+j.id;details.open=expandedDetails.has(details.dataset.uiKey);details.append(el('summary','','Review and result details'),el('div','detail',(j.summary||'No result yet')+'\n\n'+(j.findings||[]).join('\n\n')),el('p','mono','Commit: '+(j.draft_sha?j.draft_sha+' (local, unpublished)':j.head||'not published')));card.append(details);
   card.append(el('p','muted','Automatic fixes: '+(j.fixes||0)+' · Fix limit: '+(j.fix_limit_disabled?'Disabled':'Enabled')));
   const actions=el('div','actions');if(j.pr_url&&j.pr_url.startsWith('https://github.com/')){const a=el('a','','Open PR');a.href=j.pr_url;a.target='_blank';a.rel='noopener noreferrer';actions.append(a)}

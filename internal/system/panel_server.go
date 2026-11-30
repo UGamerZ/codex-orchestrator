@@ -76,7 +76,7 @@ func panelHandler(configPath, stateDir, token string, commands chan PanelCommand
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(status)
 		case r.URL.Path == "/api/status" && r.Method == "GET":
-			data, e := os.ReadFile(filepath.Join(activeStateDir, "state.json"))
+			data, e := readStateFile(activeStateDir)
 			if e != nil {
 				http.Error(w, "State unavailable", 503)
 				return

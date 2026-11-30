@@ -3,6 +3,7 @@ package system
 import "time"
 
 const interruptedQuestion = "The controller restarted during processing. The interrupted task is paused. Reply to retry and continue."
+const stallRetryMessage = "Agent interrupted or exceeded its execution deadline; automatic retry scheduled"
 
 // Called only after StopAbandoned confirms that prior workers have stopped.
 // Publisher retries need separate reconciliation and are never inferred here.
@@ -35,5 +36,5 @@ func (c *Controller) retryStalledAgent(j *Job, role string) {
 	j.RetryAt = time.Now().UTC().Add(5 * time.Minute)
 	j.Question = ""
 	j.QuestionMessage = 0
-	j.LastError = "Agent interrupted or exceeded its execution deadline; automatic retry scheduled"
+	j.LastError = stallRetryMessage
 }

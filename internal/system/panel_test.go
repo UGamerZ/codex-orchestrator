@@ -134,3 +134,15 @@ func TestPanelRetryDoesNotDuplicateWorkers(t *testing.T) {
 		t.Fatal("isolation reconfigured")
 	}
 }
+
+func TestPanelRetryClearsOldInterruptionNotice(t *testing.T) {
+	c := fixture(t)
+	j := &Job{ID: "task", Stage: "review", Role: "reviewer", LastError: stallRetryMessage, DraftSHA: "reviewed-locally"}
+	c.State.Jobs[j.ID] = j
+	if err := c.executePanelCommand(PanelCommand{Action: "retry", ID: j.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if j.Stage != "review" || j.LastError != "" || j.DraftSHA != "reviewed-locally" {
+		t.Fatalf("retry should keep the draft and clear the previous interruption: %+v", j)
+	}
+}

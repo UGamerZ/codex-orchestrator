@@ -51,7 +51,7 @@ func (c *Controller) deleteEnvironment(id string) error {
 		lock.Close()
 		defer os.Remove(lockPath)
 		var state State
-		b, err := os.ReadFile(filepath.Join(targetPath, "state.json"))
+		b, err := readStateFile(targetPath)
 		if err != nil && !os.IsNotExist(err) {
 			return err
 		}

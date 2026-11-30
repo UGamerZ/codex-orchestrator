@@ -145,7 +145,7 @@ func (c *Controller) cleanupMergedCopies(ctx context.Context) error {
 		if active {
 			cfg = c.C
 		} else {
-			b, err := os.ReadFile(filepath.Join(cfg.StateDir, "state.json"))
+			b, err := readStateFile(cfg.StateDir)
 			if os.IsNotExist(err) {
 				continue
 			}

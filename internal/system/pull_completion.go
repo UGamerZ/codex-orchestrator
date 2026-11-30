@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -37,7 +36,7 @@ func (c *Controller) inactivePullOwner(p Pull) (bool, string, error) {
 		if profile.ID == registry.Active || !strings.EqualFold(profile.Config.Repository, c.C.Repository) || profile.Config.ProjectMode == "local" {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(profile.Config.StateDir, "state.json"))
+		b, err := readStateFile(profile.Config.StateDir)
 		if os.IsNotExist(err) {
 			continue
 		}

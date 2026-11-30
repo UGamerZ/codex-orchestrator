@@ -3,11 +3,44 @@ package system
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"sync"
+	"syscall"
 	"time"
 )
+
+// Windows readers can briefly prevent replacement of an open state file.
+// Serialize the controller's readers with the final rename, then retry locks
+// held by other processes without overwriting the last complete state.
+var stateFileMu sync.RWMutex
+
+func readStateFile(dir string) ([]byte, error) {
+	stateFileMu.RLock()
+	defer stateFileMu.RUnlock()
+	return os.ReadFile(filepath.Join(dir, "state.json"))
+}
+
+func replaceStateFile(tmp, path string) error {
+	const (
+		accessDenied     = syscall.Errno(5)
+		sharingViolation = syscall.Errno(32)
+		lockViolation    = syscall.Errno(33)
+	)
+	for delay := 25 * time.Millisecond; ; delay *= 2 {
+		stateFileMu.Lock()
+		err := os.Rename(tmp, path)
+		stateFileMu.Unlock()
+		if runtime.GOOS != "windows" || delay > 800*time.Millisecond ||
+			!(errors.Is(err, accessDenied) || errors.Is(err, sharingViolation) || errors.Is(err, lockViolation)) {
+			return err
+		}
+		time.Sleep(delay)
+	}
+}
 
 type Job struct {
 	ProjectStudy             bool              `json:"-"` // Internal read-only orientation, never persisted as a task.
@@ -98,7 +131,7 @@ func LoadState(dir string) (*State, error) {
 		return nil, e
 	}
 	s := &State{Jobs: map[string]*Job{}}
-	b, e := os.ReadFile(filepath.Join(dir, "state.json"))
+	b, e := readStateFile(dir)
 	if os.IsNotExist(e) {
 		return s, nil
 	}
@@ -139,7 +172,7 @@ func LoadState(dir string) (*State, error) {
 		}
 		if j.Stage == "running" || j.Stage == "publishing" {
 			j.Stage = "waiting"
-			j.Question = "The controller restarted during processing. The interrupted task is paused. Reply to retry and continue."
+			j.Question = interruptedQuestion
 			j.QuestionMessage = 0
 		}
 	}
@@ -169,7 +202,7 @@ func (s *State) Save(dir string) error {
 	if e = os.WriteFile(p+".tmp", b, 0600); e != nil {
 		return e
 	}
-	return os.Rename(p+".tmp", p)
+	return replaceStateFile(p+".tmp", p)
 }
 
 func taskSnapshot(j *Job) [32]byte {
