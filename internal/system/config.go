@@ -108,8 +108,8 @@ func LoadConfig(path string) (Config, error) {
 	if strings.HasPrefix(c.BaseBranch, "-") || strings.ContainsAny(c.BaseBranch, " ~^:?*[\\\x00\r\n") || strings.Contains(c.BaseBranch, "..") || strings.Contains(c.BaseBranch, "@{") {
 		return c, fmt.Errorf("invalid base branch")
 	}
-	if c.MaxWorkers < 1 || c.MaxWorkers > 2 {
-		return c, fmt.Errorf("max_workers must be 1 or 2")
+	if c.MaxWorkers < 1 {
+		return c, fmt.Errorf("max_workers must be a positive integer")
 	}
 	if c.MaxFixes < 1 || c.TimeoutMinutes < 1 || c.ManagerInterval < 3600 || c.PollSeconds < 5 {
 		return c, fmt.Errorf("invalid limits; board interval must be >=3600 seconds")

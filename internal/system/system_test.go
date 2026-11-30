@@ -2,10 +2,8 @@ package system
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -187,23 +185,6 @@ func TestSecretsNotInherited(t *testing.T) {
 	env := withoutEnv([]string{"PATH=x", "GH_TOKEN=secret", "Telegram_Token=secret", "CODEX_API_KEY=secret"}, "GH_TOKEN", "TELEGRAM_TOKEN", "CODEX_API_KEY")
 	if len(env) != 1 || env[0] != "PATH=x" {
 		t.Fatal("secret environment retained")
-	}
-}
-func TestConfigRefusesUnsafeActivation(t *testing.T) {
-	b, e := os.ReadFile("../../config.example.json")
-	if e != nil {
-		t.Fatal(e)
-	}
-	var c Config
-	if e = json.Unmarshal(b, &c); e != nil {
-		t.Fatal(e)
-	}
-	c.MaxWorkers = 3
-	p := t.TempDir() + "/config.json"
-	b, _ = json.Marshal(c)
-	os.WriteFile(p, b, 0600)
-	if _, e = LoadConfig(p); e == nil {
-		t.Fatal("unsafe concurrency configuration enabled")
 	}
 }
 func TestOutputBoundPreservesThreadAndVerdict(t *testing.T) {

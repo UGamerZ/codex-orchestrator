@@ -36,7 +36,7 @@ Use an existing GitHub repository, start a new project, or work entirely with lo
 | Capability | What it does |
 | --- | --- |
 | **Trello-driven work** | Checks To Do hourly and again when a task reaches Done. A clear card title can be the entire specification. |
-| **Parallel executors** | Runs up to two executors, each with its own task branch and workspace. |
+| **Parallel executors** | Runs a configurable number of executors, each with its own task branch and workspace. |
 | **Review and automatic fixes** | Reviews the exact commit, returns findings to the executor, and repeats within a configurable fix limit. |
 | **Operator dashboard** | Shows task states, blockers, agent activity, filtered logs, configuration, and manual controls. |
 | **Telegram conversations** | Routes replies to the agent that asked the question and sends completion messages after internal review passes. |
@@ -204,7 +204,7 @@ Defaults shipped in the example configurations:
 | Executor | `gpt-6.1-sol`, `low` effort |
 | Executor fallback | `gpt-6-sol`, `medium` effort |
 | Manager and reviewer | `gpt-6-luna`, `low` effort |
-| Concurrent executors | 2 |
+| Concurrent executors | 2 (set `max_workers` in **Configuration**) |
 | Board check interval | 1 hour |
 | Automatic fix rounds | 3 |
 | General run deadline | 45 minutes |
@@ -234,7 +234,7 @@ subpath mounts for these directories and requires an engine supporting volume su
 
 Before the first executor starts development, a separate read-only orientation pass studies the project layout, architecture, representative production code and tests, established patterns and style, validation commands, and excluded areas. Its bounded guide is cached under the environment state directory (`project-context/`) and supplied to later executors and reviewers. Concurrent first tasks share one study; the cache survives restarts and ordinary commits without repeating a whole-project survey. It is separate for each environment, repository, base branch, and GitHub account, expires after 30 days, and can be cleared in **Configuration → Reset project orientation cache** when workers are idle. The next executor rebuilds it. No additional project copy is created for the study. Agents still read current applicable `AGENTS.md` and inspect task-relevant code before editing; cached observations never override current instructions or safety rules.
 
-Each new task starts from a clean snapshot of the configured base branch in its own workspace. Native Windows agents also have a separate CODEX_HOME per task and role: conversation history, state databases, memories, caches, and scratch files are not reused across tasks. Review fixes and retries retain only that same task's work. Docker uses fresh containers with task-specific volumes. Both backends retain the configured concurrency of up to two executors. Separate native task directories are not an OS security boundary between agents. Native tasks still share the host OS and installed tools; dedicated database or service instances must be provisioned separately.
+Each new task starts from a clean snapshot of the configured base branch in its own workspace. Native Windows agents also have a separate CODEX_HOME per task and role: conversation history, state databases, memories, caches, and scratch files are not reused across tasks. Review fixes and retries retain only that same task's work. Docker uses fresh containers with task-specific volumes. Both backends use `max_workers` to limit simultaneous executors. Separate native task directories are not an OS security boundary between agents. Native tasks still share the host OS and installed tools; dedicated database or service instances must be provisioned separately.
 
 Agents can search the live web and read public documentation through the built-in search tool in Codex. Shell commands and project code retain the existing network restrictions. Search queries must not contain credentials, private source code, or customer data.
 

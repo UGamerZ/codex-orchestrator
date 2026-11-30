@@ -102,9 +102,10 @@ For Docker on Windows with WSL2, use `Setup.ps1 -Config YOUR-CONFIG.json` and fo
 the [Docker installation instructions](README.md#windows-with-wsl2-and-docker).
 For native execution, review [the native isolation limitations](NATIVE-INSTALL.md).
 
-Models and reasoning effort are configured per installation. Template values are
-defaults, not a fixed list of permitted models. The maximum of two executors and the
-Approve/merge prohibition remain safety constraints.
+Configure models, reasoning effort, and executor concurrency for each environment.
+Set `max_workers` to a positive integer in the dashboard's **Configuration** tab.
+The manager selects up to that many tasks per board check. The scheduler uses the
+same setting to limit simultaneous executors. GitHub approval and merging are human-only.
 
 After starting the controller, send `/check` to the Telegram bot for an immediate
 board check, or `/status` to inspect task states. Manual checks preserve the hourly

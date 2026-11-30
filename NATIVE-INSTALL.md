@@ -89,7 +89,7 @@ Isolation receipt version 4 verifies task-local runtimes, reviewer read-only
 access, simultaneous use of separate workspaces, and blocked internet and
 loopback connections. Checks work with PowerShell ConstrainedLanguage enabled.
 
-Native Windows retains the configured concurrency of up to two executors.
+Native Windows uses `max_workers` to limit simultaneous executors.
 Each task has its own working copy and runtime state, but native sandboxes use
 a shared Windows account. Separate directories do not provide an OS security
 boundary between mutually untrusted agents. Use Docker or VMs when that boundary

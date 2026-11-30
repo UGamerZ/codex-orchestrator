@@ -64,3 +64,29 @@ func TestCorrectManagerSelectionAfterRetryQueuesOnlyRealCard(t *testing.T) {
 		t.Fatal("valid retry did not admit the real card")
 	}
 }
+
+func TestManagerUsesConfiguredWorkerLimit(t *testing.T) {
+	for _, selected := range [][]string{{"a", "b", "c", "d"}, {"a", "b", "c", "d", "e"}} {
+		c := fixture(t)
+		c.C.MaxWorkers = 4
+		for _, id := range []string{"a", "b", "c", "d", "e"} {
+			c.State.Pending = append(c.State.Pending, &Job{ID: id, Role: "executor", Stage: "queued"})
+		}
+		manager := &Job{ID: "manager", Role: "manager", Stage: "running"}
+		c.State.Jobs[manager.ID] = manager
+		if !strings.Contains(c.prompt(*manager, "manager"), "Select up to 4 independent tasks") {
+			t.Fatal("manager prompt ignored max_workers")
+		}
+		result := RunResult{ID: manager.ID, Role: "manager", Verdict: Verdict{Status: "completed", Selected: selected}}
+		if err := c.finish(context.Background(), result); err != nil {
+			t.Fatal(err)
+		}
+		if len(selected) == c.C.MaxWorkers {
+			if manager.Stage != "done" || len(c.State.Jobs) != 5 || c.State.Jobs["e"] != nil {
+				t.Fatal("manager failed to queue four selected tasks")
+			}
+		} else if manager.Stage != "queued" || len(c.State.Jobs) != 1 {
+			t.Fatal("manager accepted more tasks than configured")
+		}
+	}
+}

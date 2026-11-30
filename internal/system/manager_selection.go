@@ -3,7 +3,7 @@ package system
 import "encoding/json"
 
 const invalidManagerIDs = "The manager returned unknown or duplicate task IDs."
-const tooManyManagerTasks = "The manager selected more than two tasks. Clarify their priority."
+const legacyTooManyManagerTasks = "The manager selected more than two tasks. Clarify their priority."
 
 func managerCards(pending []*Job) string {
 	// Only the card has a selectable ID. Checklist IDs and internal lifecycle
@@ -26,7 +26,7 @@ func managerCards(pending []*Job) string {
 
 func (c *Controller) retryManagerSelection(j *Job) {
 	if j.InvalidResultRetries >= 1 {
-		c.wait(j, "The manager returned invalid card IDs twice. This is an internal selection error, not missing task information. The pending cards are retained; use Retry to try again.")
+		c.wait(j, "The manager returned an invalid task selection twice. The pending cards are retained; use Retry to try again.")
 		return
 	}
 	j.InvalidResultRetries++
@@ -41,7 +41,7 @@ func (c *Controller) retryManagerSelection(j *Job) {
 
 func (c *Controller) recoverManagerSelectionBlockers() {
 	j := c.State.Jobs["manager"]
-	if j != nil && j.Role == "manager" && j.Stage == "waiting" && j.QuestionOrigin == "system" && j.InvalidResultRetries == 0 && (j.Question == invalidManagerIDs || j.Question == tooManyManagerTasks) {
+	if j != nil && j.Role == "manager" && j.Stage == "waiting" && j.QuestionOrigin == "system" && j.InvalidResultRetries == 0 && (j.Question == invalidManagerIDs || j.Question == legacyTooManyManagerTasks) {
 		c.retryManagerSelection(j)
 	}
 }

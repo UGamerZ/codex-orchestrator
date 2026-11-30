@@ -594,7 +594,7 @@ func (c *Controller) prompt(j Job, role string) string {
 		common += executorScopePolicy
 	}
 	if role == "manager" {
-		return common + "You are the manager. Select up to two independent tasks from the CURRENT list below, ordered by priority. Only each card's top-level id is selectable; never use checklist IDs, IDs mentioned in task text, or cards from previous turns. Copy the exact id value without modification. A title can be the complete task specification; an empty description is not a reason to ask a question or reject a task. Do not require implementation details, file paths, or technical plans: executors discover those in the code. Select tasks whose intended outcome can be understood from their title and any supplied description. Only ask when the intended outcome itself cannot be understood or a real prioritization conflict prevents selection. Do not execute tasks. Return status=completed, selected=[exact IDs]. Cards:\n" + managerCards(c.State.Pending)
+		return common + "You are the manager. Select up to " + fmt.Sprint(c.C.MaxWorkers) + " independent tasks from the CURRENT list below, ordered by priority. Only each card's top-level id is selectable; never use checklist IDs, IDs mentioned in task text, or cards from previous turns. Copy the exact id value without modification. A title can be the complete task specification; an empty description is not a reason to ask a question or reject a task. Do not require implementation details, file paths, or technical plans: executors discover those in the code. Select tasks whose intended outcome can be understood from their title and any supplied description. Only ask when the intended outcome itself cannot be understood or a real prioritization conflict prevents selection. Do not execute tasks. Return status=completed, selected=[exact IDs]. Cards:\n" + managerCards(c.State.Pending)
 	}
 	if role == "reviewer" {
 		return common + "You are the reviewer. The working copy is read-only. Review changes against the base branch " + c.C.BaseBranch + " for correctness, security, task requirements, and regressions. Use /review-input/diff.patch and /review-input/description.txt supplied by the trusted service. Do not modify files or attempt to approve or merge a PR. If no material task-related blockers remain, return status=passed and findings=[]. Otherwise return status=changes with only those blockers, their paths and brief evidence. Use the acceptance standard above. Keep review focused and proportional to the task. Only material in-scope blockers belong in findings; optional suggestions belong in summary and must not trigger fixes. Do not claim checks you did not run. Ask only when essential missing information genuinely prevents review.\nTask: " + j.Title + "\n" + j.Description + "\nAnswer: " + j.Answer
@@ -763,7 +763,7 @@ func (c *Controller) finish(ctx context.Context, r RunResult) error {
 			allowed[p.ID] = p
 		}
 		seen := map[string]bool{}
-		if len(v.Selected) > 2 {
+		if len(v.Selected) > c.C.MaxWorkers {
 			c.retryManagerSelection(j)
 			return nil
 		}

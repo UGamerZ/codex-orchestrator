@@ -36,7 +36,7 @@ Credentials are entered with hidden prompts and saved locally. They are never pa
 5. Wait for backend preparation and isolation/integration checks. **Setup does not start agents.**
 6. When ready, double-click **Start.cmd**. Leave that window running. Open **http://127.0.0.1:8787** for the dashboard. Stop the controller with `Ctrl+C` in its window.
 
-Native Windows setup requests Administrator access through Windows UAC. Run it as the Windows account that owns your Codex login. It installs machine-level sandbox network restrictions and stores task runtimes under the configured private `C:\ProgramData\CodexOrchestrator\instances` directory. Each task has separate project and agent state, with up to two executors; the Windows sandbox uses a shared OS identity. See [native limitations](NATIVE-INSTALL.md).
+Native Windows setup requests Administrator access through Windows UAC. Run it as the Windows account that owns your Codex login. It installs machine-level sandbox network restrictions and stores task runtimes under the configured private `C:\ProgramData\CodexOrchestrator\instances` directory. Each task has separate project and agent state. Set concurrency with `max_workers`. The Windows sandbox uses a shared OS identity. See [native limitations](NATIVE-INSTALL.md).
 
 For Docker on Windows, first prepare Ubuntu WSL with a running **Linux Docker Engine**, as described in [README](README.md#docker-installation-notes). The wizard asks for the distribution name. This path does not configure Docker Desktop automatically.
 

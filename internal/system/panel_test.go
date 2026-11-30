@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -10,6 +11,21 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestPanelConfigAcceptsPositiveWorkerLimits(t *testing.T) {
+	c := environmentFixture(t)
+	for _, limit := range []int{0, -1, 1, 2, 4, 12} {
+		patch := map[string]json.RawMessage{"max_workers": json.RawMessage(fmt.Sprint(limit))}
+		cfg, err := c.validatedPanelConfig(patch)
+		if limit > 0 {
+			if err != nil || cfg.MaxWorkers != limit {
+				t.Fatalf("max_workers=%d was rejected or not retained: %v", limit, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), "max_workers") {
+			t.Fatalf("max_workers=%d should fail validation: %v", limit, err)
+		}
+	}
+}
 
 func TestPanelConfigSavesAndClearsTestWritePaths(t *testing.T) {
 	c := environmentFixture(t)
