@@ -1,13 +1,65 @@
 package system
 
 import (
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestPanelConfigSavesAndClearsTestWritePaths(t *testing.T) {
+	c := environmentFixture(t)
+	c.Runner = &Runner{C: c.C, API: c.API}
+	handler := panelHandler(c.ConfigPath, c.C.StateDir, "test-token", make(chan PanelCommand, 1))
+	get := func() map[string]json.RawMessage {
+		t.Helper()
+		req := httptest.NewRequest("GET", "http://localhost:8787/api/config", nil)
+		req.Header.Set("X-Panel-Token", "test-token")
+		req.Header.Set("Cookie", "panel_session=test-token")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		var config map[string]json.RawMessage
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &config) != nil {
+			t.Fatalf("could not load Configuration: %d %s", rec.Code, rec.Body)
+		}
+		return config
+	}
+	if got := string(get()["test_write_paths"]); got != "[]" {
+		t.Fatalf("unset paths must be editable as an empty array, got %q", got)
+	}
+	for _, tc := range []struct {
+		value string
+		want  []string
+	}{
+		{`["tests/_output","tests/_support/_generated"]`, []string{"tests/_output", "tests/_support/_generated"}},
+		{`[]`, nil},
+	} {
+		patch := get()
+		patch["worker_effort"] = json.RawMessage(`"medium"`)
+		patch["test_write_paths"] = json.RawMessage(tc.value)
+		if err := c.executePanelCommand(PanelCommand{Action: "config", Patch: patch}); err != nil {
+			t.Fatal(err)
+		}
+		c.applyPendingConfig(context.Background())
+		cfg, err := LoadConfig(c.ConfigPath)
+		if err != nil || len(c.State.PendingConfig) != 0 || cfg.WorkerEffort != "medium" || !slices.Equal(cfg.TestWritePaths, tc.want) {
+			t.Fatalf("configuration was not applied: paths=%v effort=%q err=%v", cfg.TestWritePaths, cfg.WorkerEffort, err)
+		}
+		if got := string(get()["test_write_paths"]); got != tc.value {
+			t.Fatalf("dashboard got %s after save, want %s", got, tc.value)
+		}
+	}
+	for _, bad := range []string{`"tests/_output"`, `["../outside"]`} {
+		patch := map[string]json.RawMessage{"test_write_paths": json.RawMessage(bad)}
+		if err := c.executePanelCommand(PanelCommand{Action: "config", Patch: patch}); err == nil || len(c.State.PendingConfig) != 0 {
+			t.Fatalf("invalid paths entered pending configuration: %s", bad)
+		}
+	}
+}
 
 func TestPanelRejectsCrossOriginAndRedactsCredentials(t *testing.T) {
 	dir := t.TempDir()

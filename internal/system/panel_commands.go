@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -234,7 +235,12 @@ func (c *Controller) validatedPanelConfig(patch map[string]json.RawMessage) (Con
 		return Config{}, err
 	}
 	defer os.Remove(path)
-	return LoadConfig(path)
+	next, err := LoadConfig(path)
+	var typeError *json.UnmarshalTypeError
+	if errors.As(err, &typeError) && typeError.Field == "test_write_paths" {
+		return Config{}, fmt.Errorf("test_write_paths must be a list of workspace-relative paths (one per line in Configuration)")
+	}
+	return next, err
 }
 func (c *Controller) applyPendingConfig(ctx context.Context) {
 	if len(c.State.PendingConfig) == 0 {

@@ -128,6 +128,9 @@ func panelHandler(configPath, stateDir, token string, commands chan PanelCommand
 			if _, exists := safe["blocked_reminders_enabled"]; !exists {
 				safe["blocked_reminders_enabled"] = json.RawMessage("true")
 			}
+			if paths := safe["test_write_paths"]; len(paths) == 0 || string(paths) == "null" {
+				safe["test_write_paths"] = json.RawMessage("[]")
+			}
 			json.NewEncoder(w).Encode(safe)
 		case r.URL.Path == "/api/command" && r.Method == "POST":
 			var command PanelCommand
