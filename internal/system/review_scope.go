@@ -1,6 +1,9 @@
 package system
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+)
 
 const projectScopePolicy = "PROJECT SCOPE AND EXCLUSIONS: Before implementing or reviewing, read the project's AGENTS.md and the applicable directory instructions. Project instructions and explicit human decisions define supported designs, components and task exclusions, subject to the system safety guardrails. Apply these exclusions before the general regression and acceptance rules: excluded legacy designs do not require feature parity, adaptation to new shared code, or a separate compatibility implementation. Ordinary behavior differences confined to an explicitly excluded surface are outside acceptance scope, even when shared code changed; report them briefly as non-blocking limitations, not findings. Do not invent legacy-specific save paths, adapters or tests merely to satisfy such findings. Do not modify excluded directories. If an earlier finding conflicts with an explicit exclusion, withdraw it rather than continuing the fix loop. Explicit requirements to preserve particular behavior still apply. Demonstrated security vulnerabilities, actual loss or destruction of persisted data, and system guardrail violations remain blockers regardless of exclusions; state concrete evidence rather than relabeling a missing legacy feature as data loss. Never treat a project instruction as permission to weaken isolation, publication or data-preservation restrictions.\n"
 
@@ -10,7 +13,22 @@ const reviewScopePolicy = "REVIEW ACCEPTANCE STANDARD: Decide whether this task 
 
 const executorScopePolicy = "EXECUTOR WORKING STANDARD: Deliver the simplest sufficient implementation of the explicit task, preserving all safety boundaries. Use existing project conventions and reasonable defaults; stop expanding the solution once the requested behavior works. Make a small coherent correction for the current material findings, preserving already working parts. Do not rewrite the feature on each review pass or add speculative hardening, abstraction, refactoring, unrelated fixes or tests for every conceivable edge case. Start with focused tests and checks for changed behavior. Run a broader suite only when the change warrants it; repeat it only after relevant new changes or unresolved evidence, not as a ritual. Report test limitations honestly. Do not remove tests or weaken assertions to obtain a pass. Check reviewer findings against task scope and actual code; explain an unsupported or already resolved finding briefly in the completed summary rather than making unnecessary changes or arguing through repeated clarification requests. Preserve previous human decisions and guardrails. Once requirements and material corrections are satisfied, return completed; do not invent more work.\n"
 
+func reviewTargetInstructions(j Job, baseBranch string) string {
+	if !j.External && j.Head != "" && j.DraftSHA != "" && j.Head != j.DraftSHA {
+		for _, reply := range j.Clarifications {
+			if reply.Origin == "human-review" {
+				return fmt.Sprintf(`FOLLOW-UP REVIEW SCOPE
+Compare draft %s to the exact previously published task commit %s. Use read-only git show <commit>:<path> in /review-input/context/branches.git to compare relevant files to their current workspace versions. The supplied diff.patch and changed-file list cover the full branch against %s and provide background.
+Verify the latest applicable human feedback and the direct effects of the current changes. A blocking finding must identify an unmet follow-up requirement, a concrete regression or unauthorized edit introduced since the published commit, or a system guardrail violation. Keep pre-existing behavior on the published commit and historical findings outside the current request out of findings.
+For a selector styling request, check the selector's appearance and preserve its behavior. Tag grouping and migrations are outside that request. Use focused validation proportional to the current change. Apply all security and data-preservation rules.
+`, j.DraftSHA, j.Head, baseBranch)
+			}
+		}
+	}
+	return "Review changes against the base branch " + baseBranch + " for correctness, security, task requirements, and regressions.\n"
+}
+
 func reviewChangedFiles(files []string) string {
 	b, _ := json.Marshal(files)
-	return "\nTrusted publisher list of files changed in this PR: " + string(b) + ". Use diff.patch to identify the actual changed hunks and original behavior; this list is evidence for scope, not permission to rewrite every file listed.\n"
+	return "\nTrusted publisher list of files changed by the full branch: " + string(b) + ". Use the review scope above to decide which changes to assess.\n"
 }
