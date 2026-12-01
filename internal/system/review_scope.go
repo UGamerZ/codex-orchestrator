@@ -19,6 +19,14 @@ const executorScopePolicy = "EXECUTOR WORKING STANDARD: Deliver the simplest suf
 
 const smallTaskExecution = "For a small request, use the project guide to locate the affected files, inspect their nearest examples, and make the smallest change that satisfies the request. Prefer existing components and dependencies. Keep validation focused on changed behavior and follow any explicit project test requirements. Report the checks, results and limitations in the summary so the reviewer can use them.\n"
 
+const existingCodeScope = `KISS AND EXPLICIT SCOPE
+When the user asks to extend existing code or says "only", treat the named code path and exclusions as requirements. Start with that path and its nearest callers. Reuse its requests, identity rules, data model, and helpers. Pass new fields through the existing flow and use their documented values directly. Preserve existing behavior beyond the requested change. Do not infer extra lifecycle rules, legacy compatibility, identity or deduplication rules, or cases the user did not ask to handle.
+For this kind of task, any new request, write path, endpoint, dependency, migration, setting, or abstraction must be necessary for a stated requirement and fit the user's constraints. If the existing path truly cannot deliver the request within those constraints, explain the specific conflict. If an earlier draft grew beyond scope, remove the extra changes and keep the necessary edit. Apply project instructions and system safety checks throughout.
+`
+
+const existingCodeReview = `For an explicit small extension, compare the draft to the existing path. Extra behavior that crosses a stated boundary is a blocker even if tests pass. Ask to remove the unnecessary change and reuse the existing flow. Do not request more handling or tests to prop up an implementation that the user excluded. Evaluate relevant risks introduced by the remaining patch. A human request to remove earlier out-of-scope work authorizes restoring the original behavior.
+`
+
 func reviewTargetInstructions(j Job, baseBranch string) string {
 	if !j.External && j.Head != "" && j.DraftSHA != "" && j.Head != j.DraftSHA {
 		for _, reply := range j.Clarifications {
