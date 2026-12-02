@@ -22,7 +22,11 @@ func clarificationContext(j Job) string {
 		}
 	}
 	b, _ := json.Marshal(history)
-	return "Saved human answers remain valid. Use the latest applicable human decision; do not repeat answered questions or reopen historical findings:\n" + string(b) + "\n"
+	text := "Saved human answers remain valid. Use the latest applicable human decision; do not repeat answered questions or reopen historical findings:\n" + string(b) + "\n"
+	if j.Answer != "" && j.Answer != history[len(history)-1].Answer {
+		text += "Current task guidance: " + j.Answer + "\n"
+	}
+	return text
 }
 func questionKey(s string) string {
 	return strings.Map(func(r rune) rune {

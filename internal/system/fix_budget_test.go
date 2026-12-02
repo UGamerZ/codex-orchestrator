@@ -18,7 +18,7 @@ func TestFixLimitTelegramReplyRestoresFullCorrectionCycle(t *testing.T) {
 	if err := c.answers(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if j.Fixes != 0 || j.Stage != "queued" || j.ExecutorSession != "same-session" || len(j.Clarifications) != 1 {
+	if j.Fixes != 0 || j.Stage != "queued" || j.ExecutorSession != "" || len(j.Clarifications) != 1 {
 		t.Fatalf("reply did not renew budget: %+v", j)
 	}
 	fakePull(c.API, "abc")
@@ -76,9 +76,9 @@ func TestFixBudgetPanelAndInactiveReplies(t *testing.T) {
 }
 
 func TestOrdinaryClarificationDoesNotResetFixBudget(t *testing.T) {
-	j := &Job{Question: "Resource unavailable", Fixes: 2}
+	j := &Job{Question: "Resource unavailable", Fixes: 2, ExecutorSession: "current-session"}
 	renewFixBudget(j)
-	if j.Fixes != 2 {
-		t.Fatal("ordinary technical retry resets correction count")
+	if j.Fixes != 2 || j.ExecutorSession != "current-session" {
+		t.Fatal("ordinary technical retry discarded the budget or session")
 	}
 }

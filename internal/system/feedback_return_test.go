@@ -153,7 +153,7 @@ func TestFeedbackDoesNotRewindToStalePullMetadata(t *testing.T) {
 		return []byte(`{"number":7,"state":"open","head":{"sha":"stale","ref":"codex/task","repo":{"full_name":"owner/repo"}}}`), nil
 	}
 	_, _, err := c.completionFeedback(context.Background(), &TGMessage{Text: "Correct only this task", Reply: &TGMessage{ID: 42}})
-	if err != nil || j.Head != "abc" || j.BaseSHA != "keep-base" || j.ExecutorSession != "keep-session" || j.Stage != "queued" {
+	if err != nil || j.Head != "abc" || j.BaseSHA != "keep-base" || j.ExecutorSession != "" || j.Stage != "queued" {
 		t.Fatal("stale PR metadata rewound the task", err)
 	}
 }

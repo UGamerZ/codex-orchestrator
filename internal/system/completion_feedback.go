@@ -151,4 +151,6 @@ func (c *Controller) resumeFeedback(j *Job) {
 	j.Role = "executor"
 	j.Stage = "queued"
 	j.Findings = nil
+	j.ExecutorSession, j.Session = "", ""
+	j.ApprovedDraftSHA, j.DraftReviewSummary = "", ""
 }

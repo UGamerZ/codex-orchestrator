@@ -10,5 +10,6 @@ func renewFixBudget(j *Job) {
 	}
 	if strings.HasPrefix(j.Question, "The automatic fix limit has been reached.") {
 		j.Fixes = 0
+		j.ExecutorSession, j.Session = "", ""
 	}
 }

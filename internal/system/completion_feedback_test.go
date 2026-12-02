@@ -33,7 +33,7 @@ func TestCompletionFeedbackRoutesLegacyAndNewNotifications(t *testing.T) {
 		if err := c.answers(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		if j.Stage != "queued" || j.Role != "executor" || reviewComplete(j) || j.ExecutorSession != "original" || j.BaseSHA != "base" || len(j.Clarifications) != 1 {
+		if j.Stage != "queued" || j.Role != "executor" || reviewComplete(j) || j.ExecutorSession != "" || j.BaseSHA != "base" || len(j.Clarifications) != 1 {
 			t.Fatalf("feedback not routed: %+v", j)
 		}
 		saved, err := LoadState(c.C.StateDir)
