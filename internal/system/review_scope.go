@@ -15,6 +15,8 @@ Read the whole task, including the latest human feedback. Identify the requested
 Use the simplest solution that satisfies the task and fits the codebase (KISS). Start with the relevant path and nearby examples. Reuse suitable code, interfaces, and dependencies. Keep a direct change local when practical. Add a layer, a dependency, or a wider change only when it solves a concrete problem within the task. Preserve existing behavior beyond the requested outcome and handle the relevant cases the project supports. Use validation that matches the actual risk of the change. Follow project instructions and system safety rules throughout.
 
 Locate the exact code the human refers to. Distinguish the caller, the operation it invokes, and the behavior of any external system. Verify that distinction in the code and use it to determine which layer owns the change.
+
+Keep established shared helpers and their contracts intact when the task can be implemented at the affected call site. A change to a shared helper needs a concrete task requirement or a safety issue introduced by the task that cannot be addressed locally. Verify that need in the code and check the effect on existing callers.
 `
 
 const reviewScopePolicy = `REVIEW ACCEPTANCE STANDARD
@@ -42,7 +44,7 @@ func reviewTargetInstructions(j Job, baseBranch string) string {
 				return fmt.Sprintf(`FOLLOW-UP REVIEW SCOPE
 Compare draft %s to the exact previously published task commit %s. Use read-only git show <commit>:<path> in /review-input/context/branches.git to compare relevant files to their current workspace versions. The supplied diff.patch and changed-file list cover the full branch against %s and provide background.
 Verify the latest applicable human feedback and the direct effects of the current changes. A blocking finding must identify an unmet follow-up requirement, a concrete regression or unauthorized edit introduced since the published commit, or a system guardrail violation. Keep pre-existing behavior on the published commit and historical findings outside the current request out of findings.
-If the human asks to remove earlier work outside scope, use the requested behavior to judge the result. Restoring that behavior is part of the follow-up. Use focused validation proportional to the current change. Apply all security and data-preservation rules.
+If the human asks to remove earlier work outside scope, verify that correction against the base branch using the full diff for the affected files. Carrying the explicitly rejected change forward is an unmet follow-up requirement. Use focused validation proportional to the current change. Apply all security and data-preservation rules.
 `, j.DraftSHA, j.Head, baseBranch)
 			}
 		}
