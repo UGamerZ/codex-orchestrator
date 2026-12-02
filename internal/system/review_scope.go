@@ -26,6 +26,8 @@ For a new caller of an existing operation, check when it calls, which record and
 `
 
 const executorScopePolicy = `EXECUTOR WORKING STANDARD
+If the human's implementation instructions are unclear, check their prior answers and trace the relevant code and callers. If you still cannot tell which behavior, operation, or component they intend, return status=question before editing that part of the code, even if you could implement a plausible guess. Ask one concrete question that distinguishes the plausible interpretations and briefly say what you found in the code. Use project conventions for routine implementation choices the human has left open.
+
 Use the project guide to find the affected code, then check the actual implementation. Address material reviewer findings that agree with the task and are supported by the code. Keep working parts and remove earlier changes that went beyond the task. When a finding conflicts with the human's instructions, follow the human's instructions and briefly explain the conflict in your summary.
 
 When asked to automate an existing operation, add the condition and call the specified method directly. Keep the operation and its current callers intact unless a change to them is needed by the task. Do not copy hooks from an HTTP adapter or invent a parallel implementation. If the operation rejects a case the human explicitly needs, surface that concrete conflict before changing its behavior or bypassing a protection. When the human assigns external implementation separately, write the local integration against the agreed contract and document it as requested.
