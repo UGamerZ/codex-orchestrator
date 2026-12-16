@@ -22,6 +22,30 @@ func TestNativePathsRejectTraversal(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestNativeParallelInstallationsUseSiblingJobDirectories(t *testing.T) {
+	primary := nativeFixture(t)
+	secondary := primary
+	secondary.NativeRoot = filepath.Join(primary.NativeRoot, "environments", "copy", "environments", "crm")
+	secondary.NativeSharedJobs = true
+	first, err := (&Runner{C: primary}).nativePaths("manager")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := (&Runner{C: secondary}).nativePaths("manager")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Workspace != filepath.Join(primary.NativeRoot, "jobs", "manager", "workspace") {
+		t.Fatalf("changed existing manager path: %s", first.Workspace)
+	}
+	if second.Workspace == first.Workspace || filepath.Dir(filepath.Dir(second.Workspace)) != nativeJobsDir(primary) {
+		t.Fatalf("expected a separate sibling manager workspace, got %s", second.Workspace)
+	}
+	if nativeProvisioningRoot(primary) != nativeProvisioningRoot(secondary) || nativeSessionRoots(primary, "manager", "manager")[0] == nativeSessionRoots(secondary, "manager", "manager")[0] {
+		t.Fatal("expected shared machine provisioning and separate sessions")
+	}
+}
 func TestNativeNeverUsesFullAccess(t *testing.T) {
 	c := nativeFixture(t)
 	for _, role := range []string{"executor", "reviewer", "manager"} {

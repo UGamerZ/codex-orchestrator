@@ -146,12 +146,13 @@ func prepareNativeTestTools(c Config, j Job, workspace string) error {
 	if err = json.Unmarshal(b, &profile); err != nil || profile.Version != 1 {
 		return fmt.Errorf("invalid approved PHP test profile")
 	}
-	tools := filepath.Join(c.NativeRoot, "jobs", j.ID, "private", "tools")
-	base := filepath.Join(c.NativeRoot, "jobs", j.ID)
 	if !safeID.MatchString(j.ID) {
 		return fmt.Errorf("invalid test tool task ID")
 	}
-	if err = plainToolPath(c.NativeRoot, base); err != nil {
+	jobRoot := filepath.Dir(nativeJobsDir(c))
+	base := nativeJobDir(c, j.ID)
+	tools := filepath.Join(base, "private", "tools")
+	if err = plainToolPath(jobRoot, base); err != nil {
 		return err
 	}
 	phpSource := filepath.Join(control, filepath.FromSlash(profile.PHP))
@@ -182,7 +183,7 @@ func prepareNativeTestTools(c Config, j Job, workspace string) error {
 		}
 	}
 	if runtime.GOOS == "windows" {
-		for _, dir := range []string{c.NativeRoot, filepath.Join(c.NativeRoot, "jobs"), base} {
+		for _, dir := range []string{jobRoot, nativeJobsDir(c), base} {
 			if grantErr := grantNativeTestRead(dir, "(RX)"); grantErr != nil {
 				return grantErr
 			}

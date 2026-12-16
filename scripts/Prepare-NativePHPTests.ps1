@@ -11,7 +11,21 @@ $cfg=Get-Content -LiteralPath (Join-Path $repoRoot $Config) -Raw -Encoding UTF8|
 if($cfg.backend -ne 'native-windows' -or $Task -notmatch '^[a-z0-9][a-z0-9-]{0,63}$'){throw 'A valid native task ID is required'}
 $state=Get-Content -LiteralPath (Join-Path $cfg.state_dir 'state.json') -Raw -Encoding UTF8|ConvertFrom-Json
 if(!$state.paused -or @($state.jobs.PSObject.Properties.Value|Where-Object {$_.stage -in @('running','publishing')}).Count){throw 'Pause scheduling and wait for active workers before preparing dependencies'}
-$workspace=Join-Path (Join-Path (Join-Path $cfg.native_root 'jobs') $Task) 'workspace'
+$nativeRoot=[IO.Path]::GetFullPath($cfg.native_root)
+$jobRoot=$nativeRoot
+$jobName=$Task
+if($cfg.native_shared_jobs){
+  while((Split-Path -Leaf (Split-Path -Parent $jobRoot)) -eq 'environments'){
+    $jobRoot=Split-Path -Parent (Split-Path -Parent $jobRoot)
+  }
+  $hash=[Security.Cryptography.SHA256]::Create()
+  try {
+    $key=[Text.Encoding]::UTF8.GetBytes($nativeRoot.TrimEnd('\').ToLowerInvariant())
+    $prefix=[BitConverter]::ToString($hash.ComputeHash($key),0,8).Replace('-','').ToLowerInvariant()
+  } finally { $hash.Dispose() }
+  $jobName="$prefix.$Task"
+}
+$workspace=Join-Path (Join-Path (Join-Path $jobRoot 'jobs') $jobName) 'workspace'
 function Assert-PlainPath([string]$path){
   $current=[IO.Path]::GetFullPath($path)
   while($current){if((Test-Path -LiteralPath $current) -and ((Get-Item -LiteralPath $current -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Linked preparation path is not allowed'};$parent=Split-Path -Parent $current;if($parent -eq $current){break};$current=$parent}

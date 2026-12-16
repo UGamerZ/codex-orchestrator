@@ -94,6 +94,7 @@ func (r *Runner) nativeRun(parent context.Context, j Job, role, prompt string) R
 		}
 		prompt += documentationReviewInstructions(review.Files)
 		prompt += reviewChangedFiles(review.Files)
+		prompt += correctionReviewInstructions(j.Findings, review.CorrectionBase)
 	}
 	if role != "manager" && !j.ProjectStudy {
 		if _, e := r.nativeBroker(ctx, &j, "context"); e != nil {

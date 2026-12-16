@@ -9,7 +9,7 @@ import (
 // Replace the directory entry instead of following a file/symlink left by a worker.
 // Review inputs are generated after the executor exits and never published.
 func writeReviewFile(dir, name string, data []byte) error {
-	if name != "diff.patch" && name != "description.txt" {
+	if name != "diff.patch" && name != "description.txt" && name != "corrections.patch" {
 		return fmt.Errorf("unexpected review file")
 	}
 	info, e := os.Lstat(dir)

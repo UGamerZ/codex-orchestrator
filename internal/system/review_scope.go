@@ -8,18 +8,18 @@ import (
 const projectScopePolicy = `Read AGENTS.md and applicable directory rules. Honor exclusions even when shared code affects them. Do not edit excluded surfaces or require feature parity there. Security, data preservation and system guardrails still apply.
 `
 
-const taskIsolationPolicy = `Use the task and latest human feedback as your scope. Preserve existing behavior and business rules elsewhere. Leave unrelated bugs, cleanup and improvements to separate tasks.
+const taskIsolationPolicy = `Take scope from the intended behavior, acceptance criteria and latest human feedback. Use examples to infer the underlying rule and identify the relevant code. Treat incidental details as evidence about that workflow. Leave unrelated behavior, bugs and cleanup to separate tasks.
 `
 
-const engineeringJudgment = `Use the simplest local change that meets the task. Trace the named operation and reuse existing patterns. Keep shared helpers and other callers intact unless a specific requirement or safety issue needs a shared change. Keep external implementation outside the task when only a local client and contract are requested.
+const engineeringJudgment = `Make the smallest complete change for the actual business workflow. A condition, default, permission, or call-site task belongs at that boundary. Trace and reuse the existing operation with its established semantics. A simple local workaround is acceptable when it solves the task and preserves required safety and behavior. Treat shared components and unrelated callers as context for the local change.
 
-Assess real preconditions and impact. A synthetic reproduction alone does not make an unlikely, low-impact and reversible edge case blocking. Explicit requirements, credible security issues, data loss and guardrail violations still block.
+Check edge cases only when real operation can produce their prerequisites. Trace the changed workflow, configuration, records, and prior actions against the base behavior. A synthetic example alone cannot justify a question, blocker, or fix. Use the owner's domain and deployment facts unless a concrete reachable path contradicts them. When raising a material issue, name the changed step, verified prerequisites, and impact.
 `
 
-const reviewScopePolicy = `Review the exact diff and relevant callers against the task. Block unmet requirements, material introduced regressions or scope changes, and safety violations. Give the location, evidence, real preconditions and impact. Check a new caller's condition, target, arguments, result handling and existing protections. Keep low-impact limitations in the summary. On repeat review, check the fixes and their direct effects. Credit reliable checks for this draft. Run focused checks only where they can change the verdict. Run full suites when explicitly required or warranted by broad changes.
+const reviewScopePolicy = `Review the exact diff against the task and latest human decisions. Block unmet requirements, substantial scope expansion, and evidenced material regressions or safety risks introduced by the diff. Keep verified low-impact limitations in the summary. Report all blockers from the current diff together. If a credible risk requires a decision or a change outside the task, return one focused question with the evidence. Use the existing checks and run focused verification where it can change the verdict. Follow required project checks.
 `
 
-const executorScopePolicy = `Check the task, previous answers and relevant code before asking about implementation. If the intended behavior, method or component is still materially ambiguous, ask one specific question before editing it. Resolve routine choices yourself. To automate an existing operation, call it directly and preserve its protections. Fix only material, in-scope findings. Explain skipped findings briefly. Run focused tests for the changed behavior and follow explicit project test requirements. Report results and limitations.
+const executorScopePolicy = `Use the task, earlier answers, and existing code to resolve routine choices. Ask one specific question only for a material decision still unresolved after checking the relevant path and prior answers. Fix material findings within the task. When review finds a problem in your own extra changes, first remove those changes. If a credible blocker needs a decision outside the approved scope, ask before editing adjacent systems. Run focused checks and follow project test requirements.
 `
 
 func reviewTargetInstructions(j Job, baseBranch string) string {
@@ -38,4 +38,16 @@ Compare draft %s with the published commit %s using read-only git show in /revie
 func reviewChangedFiles(files []string) string {
 	b, _ := json.Marshal(files)
 	return "\nTrusted publisher list of files changed by the full branch: " + string(b) + ". Use the review scope above to decide which changes to assess.\n"
+}
+
+func correctionReviewInstructions(findings []string, base string) string {
+	if len(findings) == 0 {
+		return ""
+	}
+	b, _ := json.Marshal(findings)
+	scope := "\nFindings to verify on this review: " + string(b) + "\n"
+	if base == "" {
+		return scope + "Verify these findings and the direct effects of the corrections using the current diff.\n"
+	}
+	return scope + fmt.Sprintf("Start with /review-input/corrections.patch from checkpoint %s. Verify the prior findings and the direct effects of the corrections. A new blocker needs concrete evidence under the review scope above. Reopen resolved issues only with new evidence.\n", base)
 }

@@ -55,8 +55,9 @@ func (r *Runner) removeMergedCopies(ctx context.Context, j *Job) error {
 		if err != nil {
 			return err
 		}
-		base := filepath.Join(r.C.NativeRoot, "jobs", j.ID)
-		for _, ancestor := range []string{r.C.NativeRoot, filepath.Join(r.C.NativeRoot, "jobs"), base, filepath.Join(base, "private")} {
+		jobs := nativeJobsDir(r.C)
+		base := nativeJobDir(r.C, j.ID)
+		for _, ancestor := range []string{filepath.Dir(jobs), jobs, base, filepath.Join(base, "private")} {
 			if info, err := os.Lstat(ancestor); err == nil {
 				if !info.IsDir() || info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
 					return fmt.Errorf("cleanup ancestor is not a plain directory")

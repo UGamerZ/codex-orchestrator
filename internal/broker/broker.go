@@ -23,6 +23,7 @@ import (
 type Request struct {
 	ReviewedSHA        string
 	ReviewCheckpoint   bool
+	ReviewCorrections  bool
 	TestWritePaths     []string
 	AdoptTaskHead      bool
 	AllowWorkflowEdits bool
@@ -40,10 +41,11 @@ type Request struct {
 	PR                 int
 }
 type Result struct {
-	Files   []string `json:"files,omitempty"`
-	Bundle  []byte   `json:"bundle,omitempty"`
-	SHA     string   `json:"sha"`
-	Changed bool     `json:"changed"`
+	Files          []string `json:"files,omitempty"`
+	Bundle         []byte   `json:"bundle,omitempty"`
+	SHA            string   `json:"sha"`
+	Changed        bool     `json:"changed"`
+	CorrectionBase string   `json:"correction_base,omitempty"`
 }
 type Paths struct{ Workspace, Publish, Review string }
 
@@ -188,6 +190,26 @@ func execute(parentContext context.Context, r Request, p Paths, output io.Writer
 		if e = writeReviewFile(p.Review, "description.txt", []byte(r.Message)); e != nil {
 			return e
 		}
+		var corrections []byte
+		var correctionBase string
+		if r.ReviewCheckpoint && r.ReviewCorrections {
+			checkpoint, err := readCheckpoint(p.Publish, r.SHA, r.Branch)
+			if err != nil {
+				return err
+			}
+			if base := checkpoint.CorrectionBase; checkpointSHA.MatchString(base) {
+				if _, err := git(dir, "cat-file", "-e", base+"^{commit}"); err == nil {
+					corrections, e = git(dir, "diff", "--no-ext-diff", "--no-textconv", base, r.SHA, "--")
+					if e != nil {
+						return e
+					}
+					correctionBase = base
+				}
+			}
+		}
+		if e = writeReviewFile(p.Review, "corrections.patch", corrections); e != nil {
+			return e
+		}
 		changed, e := git(dir, "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "origin/"+r.Base+"..."+r.SHA, "--")
 		if e != nil {
 			return e
@@ -198,7 +220,7 @@ func execute(parentContext context.Context, r Request, p Paths, output io.Writer
 				files = append(files, file)
 			}
 		}
-		return json.NewEncoder(output).Encode(Result{SHA: r.SHA, Files: files})
+		return json.NewEncoder(output).Encode(Result{SHA: r.SHA, Files: files, CorrectionBase: correctionBase})
 	}
 	if r.Operation == "context" {
 		if e := prepareContext(r, p, git, dir); e != nil {
@@ -308,6 +330,7 @@ func execute(parentContext context.Context, r Request, p Paths, output io.Writer
 		}
 	}
 	prior, _ := os.ReadFile(filepath.Join(p.Publish, "last-head"))
+	normalizeLF := true
 	if r.ReviewedSHA != "" {
 		checkpoint, err := readCheckpoint(p.Publish, r.ReviewedSHA, r.Branch)
 		if err != nil {
@@ -317,6 +340,7 @@ func execute(parentContext context.Context, r Request, p Paths, output io.Writer
 		if checkpoint.ExpectedHead != r.ExpectedHead || checkpoint.Baseline != r.SHA || (priorSHA != r.ExpectedHead && priorSHA != r.ReviewedSHA) {
 			return fmt.Errorf("reviewed checkpoint publication context changed")
 		}
+		normalizeLF = checkpoint.NormalizeLF
 	}
 	if r.Local {
 		prior, _ = git(dir, "rev-parse", "--verify", "refs/remotes/origin/"+r.Branch)
@@ -361,6 +385,19 @@ func execute(parentContext context.Context, r Request, p Paths, output io.Writer
 	if e = copyTree(p.Workspace, dir, allowedLinks); e != nil {
 		return e
 	}
+	if normalizeLF {
+		// A failed publication can leave staged edits in the trusted checkout.
+		if _, err := git(dir, "read-tree", "HEAD"); err != nil {
+			return err
+		}
+		eolStatus, err := git(dir, "ls-files", "--eol", "-z")
+		if err != nil {
+			return err
+		}
+		if err = restoreTrackedLF(dir, eolStatus); err != nil {
+			return err
+		}
+	}
 	if _, e = git(dir, "add", "--all"); e != nil {
 		return e
 	}
@@ -386,7 +423,9 @@ func execute(parentContext context.Context, r Request, p Paths, output io.Writer
 	}
 	if len(b) == 0 && r.ReviewedSHA == "" {
 		if r.Operation == "checkpoint" {
-			if err := writeCheckpoint(p.Publish, checkpointReceipt{SHA: parent, Branch: r.Branch, ExpectedHead: r.ExpectedHead, Baseline: r.SHA}); err != nil {
+			checkpoint := checkpointForRequest(p.Publish, r)
+			checkpoint.SHA = parent
+			if err := writeCheckpoint(p.Publish, checkpoint); err != nil {
 				return err
 			}
 		}
@@ -430,7 +469,9 @@ func execute(parentContext context.Context, r Request, p Paths, output io.Writer
 			return err
 		}
 		sha := strings.TrimSpace(string(head))
-		if err := writeCheckpoint(p.Publish, checkpointReceipt{SHA: sha, Branch: r.Branch, ExpectedHead: r.ExpectedHead, Baseline: r.SHA}); err != nil {
+		checkpoint := checkpointForRequest(p.Publish, r)
+		checkpoint.SHA = sha
+		if err := writeCheckpoint(p.Publish, checkpoint); err != nil {
 			return err
 		}
 		return json.NewEncoder(output).Encode(Result{SHA: sha, Changed: true})

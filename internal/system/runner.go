@@ -167,6 +167,7 @@ func (r *Runner) Broker(ctx context.Context, j *Job, operation string) (broker.R
 	}
 	req := broker.Request{Operation: operation, Repository: r.C.Repository, Base: r.C.BaseBranch, SHA: j.BaseSHA, Branch: j.Branch, Token: strings.TrimSpace(string(token)), Message: publicationTitle(j)}
 	req.ExpectedHead = j.Head
+	req.ReviewCorrections = len(j.Findings) > 0
 	if operation == "publish" {
 		req.ReviewedSHA = j.DraftSHA
 	}
@@ -290,6 +291,7 @@ func (r *Runner) RunContext(parent context.Context, j Job, role, prompt string) 
 		}
 		prompt += documentationReviewInstructions(review.Files)
 		prompt += reviewChangedFiles(review.Files)
+		prompt += correctionReviewInstructions(j.Findings, review.CorrectionBase)
 	}
 	if role != "manager" && !j.ProjectStudy {
 		if _, e := r.Broker(ctx, &j, "context"); e != nil {

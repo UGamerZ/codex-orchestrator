@@ -11,45 +11,48 @@ import (
 )
 
 type Config struct {
-	BlockedReminders  *bool    `json:"blocked_reminders_enabled,omitempty"`
-	TestWritePaths    []string `json:"test_write_paths,omitempty"`
-	ReviewTimeout     int      `json:"review_timeout_minutes"`
-	AutoContinueTasks bool     `json:"auto_continue_task_branches"`
-	ProjectMode       string   `json:"project_mode"`
-	LocalRepository   string   `json:"local_repository,omitempty"`
-	Backend           string   `json:"backend"`
-	NativeRoot        string   `json:"native_root"`
-	CodexPath         string   `json:"codex_path"`
-	NativeVerified    bool     `json:"native_isolation_verified"`
-	DockerDistro      string   `json:"docker_distro"`
-	DockerVM          string   `json:"docker_vm,omitempty"`
-	Repository        string   `json:"repository"`
-	BaseBranch        string   `json:"base_branch"`
-	GithubUser        string   `json:"github_user"`
-	GHPath            string   `json:"gh_path"`
-	StateDir          string   `json:"state_dir"`
-	AuthFile          string   `json:"codex_auth_file"`
-	Board             string   `json:"trello_board"`
-	Todo              string   `json:"trello_todo"`
-	Progress          string   `json:"trello_progress"`
-	Done              string   `json:"trello_done"`
-	Chat              int64    `json:"telegram_chat"`
-	WorkerModel       string   `json:"worker_model"`
-	WorkerEffort      string   `json:"worker_effort"`
-	FallbackModel     string   `json:"fallback_model"`
-	FallbackEffort    string   `json:"fallback_effort"`
-	ManagerModel      string   `json:"manager_model"`
-	ReviewerModel     string   `json:"reviewer_model"`
-	ReviewerEffort    string   `json:"reviewer_effort,omitempty"`
-	OtherEffort       string   `json:"other_effort"`
-	Image             string   `json:"worker_image"`
-	Network           string   `json:"network"`
-	Proxy             string   `json:"proxy_url"`
-	MaxWorkers        int      `json:"max_workers"`
-	MaxFixes          int      `json:"max_fix_rounds"`
-	TimeoutMinutes    int      `json:"run_timeout_minutes"`
-	ManagerInterval   int      `json:"manager_interval_seconds"`
-	PollSeconds       int      `json:"poll_seconds"`
+	BlockedReminders    *bool    `json:"blocked_reminders_enabled,omitempty"`
+	TestWritePaths      []string `json:"test_write_paths,omitempty"`
+	ReviewTimeout       int      `json:"review_timeout_minutes"`
+	AutoContinueTasks   bool     `json:"auto_continue_task_branches"`
+	ProjectMode         string   `json:"project_mode"`
+	LocalRepository     string   `json:"local_repository,omitempty"`
+	Backend             string   `json:"backend"`
+	NativeRoot          string   `json:"native_root"`
+	NativeSharedJobs    bool     `json:"native_shared_jobs,omitempty"`
+	CodexPath           string   `json:"codex_path"`
+	NativeVerified      bool     `json:"native_isolation_verified"`
+	DockerDistro        string   `json:"docker_distro"`
+	DockerVM            string   `json:"docker_vm,omitempty"`
+	Repository          string   `json:"repository"`
+	BaseBranch          string   `json:"base_branch"`
+	GithubUser          string   `json:"github_user"`
+	GHPath              string   `json:"gh_path"`
+	StateDir            string   `json:"state_dir"`
+	AuthFile            string   `json:"codex_auth_file"`
+	Board               string   `json:"trello_board"`
+	Todo                string   `json:"trello_todo"`
+	Progress            string   `json:"trello_progress"`
+	Done                string   `json:"trello_done"`
+	Chat                int64    `json:"telegram_chat"`
+	TelegramReplyDir    string   `json:"telegram_reply_dir,omitempty"`
+	TelegramReplyPoller bool     `json:"telegram_reply_poller,omitempty"`
+	WorkerModel         string   `json:"worker_model"`
+	WorkerEffort        string   `json:"worker_effort"`
+	FallbackModel       string   `json:"fallback_model"`
+	FallbackEffort      string   `json:"fallback_effort"`
+	ManagerModel        string   `json:"manager_model"`
+	ReviewerModel       string   `json:"reviewer_model"`
+	ReviewerEffort      string   `json:"reviewer_effort,omitempty"`
+	OtherEffort         string   `json:"other_effort"`
+	Image               string   `json:"worker_image"`
+	Network             string   `json:"network"`
+	Proxy               string   `json:"proxy_url"`
+	MaxWorkers          int      `json:"max_workers"`
+	MaxFixes            int      `json:"max_fix_rounds"`
+	TimeoutMinutes      int      `json:"run_timeout_minutes"`
+	ManagerInterval     int      `json:"manager_interval_seconds"`
+	PollSeconds         int      `json:"poll_seconds"`
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -69,6 +72,12 @@ func LoadConfig(path string) (Config, error) {
 	}
 	if c.Backend != "docker" && c.Backend != "native-windows" {
 		return c, fmt.Errorf("unknown execution backend")
+	}
+	if c.NativeSharedJobs && (c.Backend != "native-windows" || !strings.EqualFold(filepath.Base(filepath.Dir(filepath.Clean(c.NativeRoot))), "environments")) {
+		return c, fmt.Errorf("native_shared_jobs requires a native profile root in the environments directory")
+	}
+	if c.TelegramReplyDir != "" && !filepath.IsAbs(c.TelegramReplyDir) {
+		return c, fmt.Errorf("telegram_reply_dir must be an absolute path")
 	}
 	if c.DockerVM != "" && (c.DockerVM != "colima" || c.Backend != "docker" || c.DockerDistro != "") {
 		return c, fmt.Errorf("docker_vm supports only colima with the Docker backend and no WSL distribution")

@@ -89,7 +89,7 @@ func nativePanelActivity(configPath, stateDir string) map[string]PanelActivity {
 			if j.Stage != "running" || !safeID.MatchString(j.ID) {
 				continue
 			}
-			want := filepath.Join(config.NativeRoot, "jobs", j.ID, "workspace")
+			want := filepath.Join(nativeJobDir(config, j.ID), "workspace")
 			if strings.EqualFold(filepath.Clean(meta.Payload.CWD), filepath.Clean(want)) && (j.RunStartedAt.IsZero() || !file.at.Before(j.RunStartedAt) || meta.Payload.ID == j.ReviewerSession || meta.Payload.ID == j.ExecutorSession || meta.Payload.ID == j.Session) {
 				job = j
 				break

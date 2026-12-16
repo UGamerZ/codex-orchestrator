@@ -225,7 +225,7 @@ func readAgentLogs(configPath, stateDir, id, role string) (AgentLogs, error) {
 			f.Close()
 			continue
 		}
-		want := filepath.Join(c.NativeRoot, "jobs", id, "workspace")
+		want := filepath.Join(nativeJobDir(c, id), "workspace")
 		if !strings.EqualFold(filepath.Clean(meta.Payload.CWD), filepath.Clean(want)) || (session != "" && meta.Payload.ID != session) {
 			f.Close()
 			continue

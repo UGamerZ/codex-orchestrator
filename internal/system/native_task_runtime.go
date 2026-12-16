@@ -71,7 +71,7 @@ func prepareNativeTaskRuntime(c Config, home, workspace, session string) error {
 
 func nativeProvisioningRoot(c Config) string {
 	base := filepath.Clean(c.NativeRoot)
-	if strings.EqualFold(filepath.Base(filepath.Dir(base)), "environments") {
+	for strings.EqualFold(filepath.Base(filepath.Dir(base)), "environments") {
 		base = filepath.Dir(filepath.Dir(base))
 	}
 	return filepath.Join(base, "codex-runtime")
@@ -194,7 +194,7 @@ func migrateNativeSession(seed, root, workspace, session string) error {
 
 func nativeSessionRoots(c Config, id, role string) []string {
 	return []string{
-		filepath.Join(c.NativeRoot, "jobs", id, "private", role+"-runtime", "codex", "sessions"),
+		filepath.Join(nativeJobDir(c, id), "private", role+"-runtime", "codex", "sessions"),
 		filepath.Join(c.NativeRoot, "codex-runtime", "sessions"), // Read-only legacy log fallback.
 	}
 }

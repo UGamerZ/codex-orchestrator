@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -16,23 +17,41 @@ import (
 	"codex-orchestrator/internal/broker"
 )
 
+// Parallel controllers keep sibling jobs so the shared sandbox group's ACLs
+// don't deny traversal to an active peer. Each profile owns its own job names.
+func nativeJobsDir(c Config) string {
+	root := c.NativeRoot
+	if c.NativeSharedJobs {
+		root = filepath.Dir(nativeProvisioningRoot(c))
+	}
+	return filepath.Join(root, "jobs")
+}
+
+func nativeJobDir(c Config, id string) string {
+	if c.NativeSharedJobs {
+		sum := sha256.Sum256([]byte(strings.ToLower(filepath.Clean(c.NativeRoot))))
+		id = fmt.Sprintf("%x.%s", sum[:8], id)
+	}
+	return filepath.Join(nativeJobsDir(c), id)
+}
+
 func (r *Runner) nativePaths(id string) (broker.Paths, error) {
 	if !safeID.MatchString(id) || r.C.NativeRoot == "" {
 		return broker.Paths{}, fmt.Errorf("invalid native task root")
 	}
-	root, e := filepath.Abs(r.C.NativeRoot)
+	jobs, e := filepath.Abs(nativeJobsDir(r.C))
 	if e != nil {
 		return broker.Paths{}, e
 	}
-	base := filepath.Join(root, "jobs", id)
-	for _, p := range []string{root, filepath.Join(root, "jobs"), base} {
+	base := filepath.Join(jobs, filepath.Base(nativeJobDir(r.C, id)))
+	for _, p := range []string{filepath.Dir(jobs), jobs, base} {
 		if info, e := os.Lstat(p); e == nil && info.Mode()&os.ModeSymlink != 0 {
 			return broker.Paths{}, fmt.Errorf("native root cannot contain a reparse point")
 		}
 	}
 	p := broker.Paths{Workspace: filepath.Join(base, "workspace"), Publish: filepath.Join(base, "private", "publish"), Review: filepath.Join(base, "workspace", broker.ReviewDirectory)}
 	for _, v := range []string{p.Workspace, p.Publish, p.Review} {
-		rel, e := filepath.Rel(root, v)
+		rel, e := filepath.Rel(jobs, v)
 		if e != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return broker.Paths{}, fmt.Errorf("native path escapes configured root")
 		}
@@ -69,6 +88,7 @@ func (r *Runner) nativeBroker(ctx context.Context, j *Job, operation string) (br
 	}
 	req := broker.Request{Operation: operation, Repository: r.C.Repository, Base: r.C.BaseBranch, SHA: j.BaseSHA, Branch: j.Branch, Token: strings.TrimSpace(string(token)), Message: publicationTitle(j)}
 	req.ExpectedHead = j.Head
+	req.ReviewCorrections = len(j.Findings) > 0
 	if operation == "publish" {
 		req.ReviewedSHA = j.DraftSHA
 	}
@@ -175,7 +195,7 @@ func nativePolicyArgs(c Config, workspace, home, role string) []string {
 					}
 					path := filepath.Join(parent, entry.Name())
 					if !strings.EqualFold(path, child) {
-						if strings.EqualFold(parent, filepath.Join(c.NativeRoot, "jobs")) && entry.IsDir() {
+						if strings.EqualFold(parent, nativeJobsDir(c)) && entry.IsDir() {
 							// Deny ACLs apply to the shared Windows sandbox group. Denying
 							// a sibling task root breaks its PHP realpath/chdir while it
 							// runs in parallel. Protect its private state instead; task

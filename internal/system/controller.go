@@ -276,7 +276,7 @@ func reviewComplete(j *Job) bool {
 	return j.PR > 0 && j.Head != "" && j.Stage == "passed" && !j.FeedbackPending && j.ReviewedHead == j.Head && !j.ClosedPR && !j.BoardCompleted
 }
 func (c *Controller) answers(ctx context.Context) error {
-	updates, e := c.API.Updates(ctx, c.State.TelegramOffset)
+	updates, e := c.telegramUpdates(ctx)
 	if e != nil {
 		return e
 	}
@@ -310,6 +310,15 @@ func (c *Controller) answers(ctx context.Context) error {
 					return e
 				}
 			} else if m.Reply != nil && strings.TrimSpace(m.Text) != "" {
+				if c.C.TelegramReplyDir != "" {
+					// Message IDs are unique in the shared chat. Legacy text matching
+					// could deliver a reply to the wrong instance's identical message.
+					normalized := *m
+					reply := *m.Reply
+					reply.Text = ""
+					normalized.Reply = &reply
+					m = &normalized
+				}
 				if handled, err := c.routeInactiveAnswer(ctx, m); err != nil {
 					return err
 				} else if handled {
@@ -331,6 +340,7 @@ func (c *Controller) answers(ctx context.Context) error {
 					}
 					continue
 				}
+				matched := false
 				for _, j := range c.State.Jobs {
 					if !j.BoardCompleted && !j.ClosedPR && j.Stage == "waiting" && questionReply(j, m.Reply) {
 						if len(j.Clarifications) == 0 && j.Answer != "" {
@@ -356,7 +366,14 @@ func (c *Controller) answers(ctx context.Context) error {
 							j.Stage = "queued"
 						}
 						// A reply is additional context, never authorization to relax network or branch policy.
+						matched = true
 						break
+					}
+				}
+				if !matched && c.C.TelegramReplyPoller && c.C.TelegramReplyDir != "" {
+					u.Message = m
+					if e = writePrivateJSON(telegramReplyPath(c.C.TelegramReplyDir, u.ID), u); e != nil {
+						return fmt.Errorf("relay Telegram reply: %w", e)
 					}
 				}
 			}

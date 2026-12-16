@@ -24,7 +24,8 @@ func TestLocalCheckpointsPublishOnlyTheReviewedTree(t *testing.T) {
 	git(source, "init", "-b", "dev")
 	git(source, "config", "user.name", "Test")
 	git(source, "config", "user.email", "test@example.com")
-	os.WriteFile(filepath.Join(source, "app.txt"), []byte("baseline"), 0600)
+	os.WriteFile(filepath.Join(source, "app.txt"), []byte("baseline\noriginal\n"), 0600)
+	os.WriteFile(filepath.Join(source, "untouched.txt"), []byte("original\ncontent\n"), 0600)
 	git(source, "add", ".")
 	git(source, "commit", "-m", "Baseline")
 	base := git(source, "rev-parse", "HEAD")
@@ -39,8 +40,16 @@ func TestLocalCheckpointsPublishOnlyTheReviewedTree(t *testing.T) {
 	}
 	req.Operation, req.SHA, req.Message = "checkpoint", base, "Implement pending feature"
 	var last Result
-	for _, text := range []string{"first draft", "corrected draft"} {
-		os.WriteFile(filepath.Join(p.Workspace, "app.txt"), []byte(text), 0600)
+	var firstDraft string
+	if err := os.WriteFile(filepath.Join(p.Workspace, "unchanged-feature.txt"), []byte("part of the initial draft"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.Workspace, "untouched.txt"), []byte("original\r\ncontent\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for i, text := range []string{"first draft", "corrected draft"} {
+		req.ReviewCorrections = i > 0
+		os.WriteFile(filepath.Join(p.Workspace, "app.txt"), []byte(text+"\r\noriginal\r\n"), 0600)
 		var err error
 		last, err = Execute(context.Background(), req, p)
 		if err != nil {
@@ -55,19 +64,46 @@ func TestLocalCheckpointsPublishOnlyTheReviewedTree(t *testing.T) {
 		if parent := git(filepath.Join(p.Publish, "repo"), "rev-parse", last.SHA+"^"); parent != base {
 			t.Fatal("fix checkpoint would publish earlier draft commits")
 		}
+		if files := git(filepath.Join(p.Publish, "repo"), "diff", "--name-only", base, last.SHA); strings.Contains(files, "untouched.txt") {
+			t.Fatal("line-ending-only edit reached the checkpoint", files)
+		}
+		if app := git(filepath.Join(p.Publish, "repo"), "show", last.SHA+":app.txt"); app != text+"\noriginal" {
+			t.Fatalf("expected the edited text with original LF endings, got %q", app)
+		}
+		if i == 0 {
+			firstDraft = last.SHA
+		}
 	}
 	review := req
 	review.Operation, review.SHA, review.ReviewCheckpoint = "review", last.SHA, true
-	if _, err := Execute(context.Background(), review, p); err != nil {
-		t.Fatal("unpublished checkpoint cannot be reviewed", err)
+	result, err := Execute(context.Background(), review, p)
+	if err != nil || result.CorrectionBase != firstDraft {
+		t.Fatal("review did not identify the prior checkpoint", result.CorrectionBase, err)
+	}
+	delta, err := os.ReadFile(filepath.Join(p.Review, "corrections.patch"))
+	if err != nil || !strings.Contains(string(delta), "-first draft") || !strings.Contains(string(delta), "+corrected draft") || strings.Contains(string(delta), "unchanged-feature.txt") {
+		t.Fatalf("incorrect review delta: %v\n%s", err, delta)
+	}
+	full, err := os.ReadFile(filepath.Join(p.Review, "diff.patch"))
+	if err != nil || !strings.Contains(string(full), "unchanged-feature.txt") {
+		t.Fatalf("full diff unavailable: %v\n%s", err, full)
+	}
+	review.ReviewCorrections = false
+	result, err = Execute(context.Background(), review, p)
+	if err != nil || result.CorrectionBase != "" {
+		t.Fatal("a fresh review used the previous correction scope", result.CorrectionBase, err)
+	}
+	delta, err = os.ReadFile(filepath.Join(p.Review, "corrections.patch"))
+	if err != nil || len(delta) != 0 {
+		t.Fatalf("stale correction patch remained in review inputs: %v\n%s", err, delta)
 	}
 	req.Operation, req.ReviewedSHA = "publish", last.SHA
 	os.WriteFile(filepath.Join(p.Workspace, "app.txt"), []byte("unreviewed edit"), 0600)
 	if _, err := Execute(context.Background(), req, p); err == nil || !strings.Contains(err.Error(), "workspace changed after internal review") {
 		t.Fatal("unreviewed tree reached publication", err)
 	}
-	os.WriteFile(filepath.Join(p.Workspace, "app.txt"), []byte("corrected draft"), 0600)
-	result, err := Execute(context.Background(), req, p)
+	os.WriteFile(filepath.Join(p.Workspace, "app.txt"), []byte("corrected draft\r\noriginal\r\n"), 0600)
+	result, err = Execute(context.Background(), req, p)
 	if err != nil || result.SHA != last.SHA || len(result.Bundle) == 0 {
 		t.Fatal("exact approved commit was not exported", err)
 	}
